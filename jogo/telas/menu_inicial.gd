@@ -4,12 +4,14 @@ extends TelaPixel
 ## zerado), Volume, Créditos e Sair.
 ## Novo jogo abre a escolha da dificuldade (Fácil, Médio ou Difícil, de
 ## Itens.DIFICULDADES; o foco começa no Médio) e, se já existe save, pede
-## confirmação antes de apagar.
+## confirmação antes de apagar. Depois aparece a carta do filho, escrita com
+## sangue (carta_filho.gd), e só então o jogo começa.
 ## Volume abre a janela de volume (Geral, Música e Sons, com mudo:
 ## controle_volume.gd); fecha com "Voltar" ou Esc e salva.
 ## Teclado: setas/WASD escolhem, Enter/Espaço confirmam, Esc fecha a pergunta.
 
 const FimFilho := preload("res://jogo/fim_filho.gd")
+const CartaFilho := preload("res://jogo/telas/carta_filho.gd")
 
 var _botoes: VBoxContainer
 var _continuar: Button
@@ -218,7 +220,10 @@ func _apagar_e_comecar() -> void:
 func _comecar() -> void:
 	for b in _botoes.get_children():
 		b.disabled = true
-	Jogo.novo_jogo("", _dificuldade_escolhida)
+	# a carta do filho conta a história; ao fechar, o jogo começa
+	var carta := CartaFilho.new()
+	carta.terminou.connect(func(): Jogo.novo_jogo("", _dificuldade_escolhida))
+	add_child(carta)
 
 
 func _continuar_jogo() -> void:

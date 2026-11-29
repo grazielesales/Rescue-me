@@ -493,13 +493,14 @@ No **Novo jogo** o menu pergunta a dificuldade: Fácil, Médio ou Difícil. O fo
 - Teclado: setas cima/baixo escolhem, esquerda/direita trocam a fita, Enter/Espaço criam, R/Esc fecham.
 - O livro é desenhado em 428x242 pixels e ampliado pela maior escala inteira que cabe na janela.
 
-## Telas: menu inicial, pausa e créditos (`jogo/telas/`)
+## Telas: menu inicial, carta do filho, pausa e créditos (`jogo/telas/`)
 
 Todas usam o tema parchment do Pixel UI Fantasy, como o livro: são montadas num espaço de 428×242 e ampliadas pela maior escala inteira que cabe na janela (`tela_pixel.gd`, a base das três).
 
 | Tela | Como abre | O que tem |
 |---|---|---|
 | Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Volume, Créditos e Sair. Novo jogo abre a escolha da dificuldade (ver "Dificuldade") e, com save, pede confirmação ("Voltar" é o padrão). Volume abre a janela de volume (Voltar ou Esc fecham). Toca a música do 1º andar. |
+| Carta do filho (`carta_filho.gd`) | **Novo jogo** do menu, depois da dificuldade (e da confirmação, se havia save). Continuar não mostra | o pedido de socorro do filho, escrito com sangue num pergaminho, letra a letra. Qualquer tecla escreve tudo de uma vez; depois, a próxima tecla começa o jogo. |
 | Pausa (`pausa.gd`) | **Esc** durante o jogo (o `Jogo` cria) | o jogo para; mostra as teclas e o controle de volume. Botões: Continuar, Menu inicial (salva antes) e Sair do jogo (salva antes). Esc fecha. |
 | Créditos (`creditos.gd`) | botão do menu, e sozinho no fim do jogo | sobem pela tela: o grupo, sons, a arte de terceiros e "Obrigado por jogar". Esc, Enter ou clique pulam. |
 
@@ -512,6 +513,7 @@ Todas usam o tema parchment do Pixel UI Fantasy, como o livro: são montadas num
 - **Canal novo:** crie o barramento no `default_bus_layout.tres` e acrescente `[barramento, nome]` em `Volume.CANAIS`. A linha aparece sozinha nas duas telas.
 - **Fim do jogo:** ao fechar o texto do reencontro com o filho (flag `filho_resgatado`), `Jogo.terminar_jogo()` escurece a tela, rola os créditos e volta ao menu. Quando a fuga depois do chefe existir, é só chamar `terminar_jogo()` no fim dela, no lugar do `filho.gd`.
 - **Arte nos créditos:** a lista fica em `ARTE`, no começo do `creditos.gd` (`[obra, autor, licença]`). Pacote novo em `assets/` com licença que pede crédito entra ali.
+- **Carta do filho** (`carta_filho.gd`): o texto fica em `PARAGRAFOS`, no começo do arquivo, e a quebra de linha é automática. As letras saem vermelhas e escurecem ao secar; algumas escorrem. Antes da última linha há um silêncio com a porta rangendo; a última linha sai tremida e rápida, e o "-" final vira um risco arrastado pelo papel, com o grito do feiticeiro (`inimigos/feiticeiro_ataque`) e o papel tremendo. A música para enquanto a carta está aberta. Tudo é desenhado com semente fixa: a carta é sempre igual.
 
 ## Gerar o executável (Windows)
 
