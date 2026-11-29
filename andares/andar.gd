@@ -36,6 +36,9 @@ func _ready() -> void:
 	_preparar_quebraveis()
 	_recriar_drops()
 	_criar_navegacao()
+	# lista dos monstros de todos os andares (portão do santuário): monta agora,
+	# no fade de entrada, e não no meio da luta
+	Jogo.preparar_lista_de_monstros.call_deferred()
 	var pai := get_tree().get_first_node_in_group("player")
 	var cena := scene_file_path
 	if Jogo.escada_de_chegada != "":
@@ -65,18 +68,7 @@ func _criar_monstros_extras() -> void:
 	var ent := get_node_or_null("Entities")
 	if extras <= 0 or ent == null:
 		return
-	var numero_final := RegEx.create_from_string("\\s*\\d+$")
-	var grupos := {}  # nome do grupo -> [monstros]
-	for n in ent.get_children():
-		var s: Script = n.get_script()
-		if s == null or s.resource_path != SCRIPT_INIMIGO:
-			continue
-		if Itens.dados_inimigo(n.tipo).get("chefe", false):
-			continue
-		var grupo := numero_final.sub(String(n.name), "").strip_edges()
-		if not grupos.has(grupo):
-			grupos[grupo] = []
-		grupos[grupo].append(n)
+	var grupos := grupos_de_monstros(ent, false)
 	for grupo in grupos:
 		var membros: Array = grupos[grupo]
 		var usados: Array[Vector2] = []
@@ -87,10 +79,39 @@ func _criar_monstros_extras() -> void:
 				pos += Vector2(0, AFASTAMENTO_EXTRA)
 			usados.append(pos)
 			var copia: Node2D = original.duplicate()
-			copia.name = "%s extra %d" % [grupo, k + 1]
+			copia.name = nome_da_copia(grupo, k)
 			copia.position = pos
 			ent.add_child(copia)
 			copia.owner = self  # o inimigo.gd monta a chave do save pelo owner
+
+
+## Monstros (inimigo.gd) que estão direto em `ent` (o nó Entities), por grupo:
+## nome do grupo -> [monstros]. `com_chefes` = false deixa os chefes de fora.
+## Também usada pelo Jogo para contar os monstros de um andar que não está aberto.
+static func grupos_de_monstros(ent: Node, com_chefes: bool) -> Dictionary:
+	var grupos := {}
+	for n in ent.get_children():
+		var s: Script = n.get_script()
+		if s == null or s.resource_path != SCRIPT_INIMIGO:
+			continue
+		if not com_chefes and Itens.dados_inimigo(n.tipo).get("chefe", false):
+			continue
+		var grupo := nome_do_grupo(String(n.name))
+		if not grupos.has(grupo):
+			grupos[grupo] = []
+		grupos[grupo].append(n)
+	return grupos
+
+
+## "zumbi porao 2" -> "zumbi porao"; "zumbi porao extra 1" -> "zumbi porao".
+static func nome_do_grupo(nome_no: String) -> String:
+	var sem_numero := RegEx.create_from_string("\\s*\\d+$").sub(nome_no, "").strip_edges()
+	return sem_numero.trim_suffix(" extra")
+
+
+## Nome da cópia `k` (0, 1...) de um grupo.
+static func nome_da_copia(grupo: String, k: int) -> String:
+	return "%s extra %d" % [grupo, k + 1]
 
 
 ## Onde nasce a cópia `k` de um grupo: no meio de dois monstros do grupo,

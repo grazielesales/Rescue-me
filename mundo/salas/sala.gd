@@ -114,7 +114,8 @@ func _ready() -> void:
 
 
 func _on_porta(body: Node, porta: Node) -> void:
-	if body.is_in_group("player") and not acesa and porta.get("trancado") != true:
+	if body.is_in_group("player") and not acesa and porta.get("trancado") != true \
+			and porta.get("selado") != true:
 		acender()
 
 

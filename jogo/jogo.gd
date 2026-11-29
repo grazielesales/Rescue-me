@@ -304,7 +304,11 @@ func sala_concluida(chave: String) -> bool:
 
 
 func registrar_morte(chave: String, tipo: String) -> void:
+	var ja_estava := mortos.has(chave)
 	mortos[chave] = true
+	if not ja_estava and _conta_para_o_santuario(chave) and monstros_restantes().is_empty():
+		Som.tocar("mundo/sala_vencida", 0.0, 0.8, 0.0)
+		mostrar_mensagem("Todos os monstros caíram. O selo do portão do santuário se desfez.", 4.0, true)
 	if tipo == "" or tipos_derrotados.has(tipo):
 		return
 	tipos_derrotados[tipo] = true
@@ -315,6 +319,83 @@ func registrar_morte(chave: String, tipo: String) -> void:
 
 func esta_morto(chave: String) -> bool:
 	return mortos.has(chave)
+
+
+# --- monstros de todos os andares (portão do santuário) ---------------------------------
+
+## Andares do jogo. O portão do santuário (portao.gd, `exigir_monstros_mortos`)
+## só abre quando todos os monstros deles estiverem mortos, menos os de
+## GRUPOS_DO_SANTUARIO.
+const ANDARES := ["res://andares/andar1.tscn", "res://andares/andar2.tscn"]
+## Grupos de monstros (nome sem o número, ver andar.gd) que ficam dentro do
+## santuário do feiticeiro e por isso não contam.
+const GRUPOS_DO_SANTUARIO := ["feiticeiro espectral", "demonio feiticeiro"]
+## (andar.gd é carregado na hora: ele usa o próprio Jogo, e um preload aqui fecharia um ciclo)
+const SCRIPT_ANDAR := "res://andares/andar.gd"
+## dificuldade -> [{"chave", "grupo", "andar"}] de todos os monstros, com as
+## cópias da dificuldade. Montada uma vez (abre as cenas dos andares fora da árvore).
+var _lista_monstros := {}
+
+
+## Monta a lista dos monstros de todos os andares (o andar.gd chama ao abrir,
+## para a primeira contagem não travar o jogo no meio da luta).
+func preparar_lista_de_monstros() -> void:
+	_todos_os_monstros()
+
+
+## Monstros vivos que ainda trancam o santuário (todos os andares).
+func monstros_restantes() -> Array:
+	return _todos_os_monstros().filter(func(m: Dictionary) -> bool:
+		return not (m.grupo in GRUPOS_DO_SANTUARIO) and not esta_morto(m.chave))
+
+
+## "3 monstros (1 no 1º andar, 2 no 2º andar)".
+func descrever_monstros_restantes() -> String:
+	var restantes := monstros_restantes()
+	var por_andar := {}
+	for m in restantes:
+		por_andar[m.andar] = por_andar.get(m.andar, 0) + 1
+	var partes: Array[String] = []
+	for andar in por_andar:
+		partes.append("%d no %s" % [por_andar[andar], andar])
+	var total: String = "1 monstro" if restantes.size() == 1 else "%d monstros" % restantes.size()
+	return "%s (%s)" % [total, ", ".join(partes)]
+
+
+func _conta_para_o_santuario(chave: String) -> bool:
+	for m in _todos_os_monstros():
+		if m.chave == chave:
+			return not (m.grupo in GRUPOS_DO_SANTUARIO)
+	return false
+
+
+## As chaves seguem a do inimigo.gd: "<cena>:Entities/<nome do nó>". As
+## cópias da dificuldade usam os mesmos nomes que o andar.gd dá a elas.
+func _todos_os_monstros() -> Array:
+	if _lista_monstros.has(dificuldade):
+		return _lista_monstros[dificuldade]
+	var lista := []
+	var extras := monstros_extras()
+	var andar_gd: GDScript = load(SCRIPT_ANDAR)
+	for cena in ANDARES:
+		var pacote := load(cena) as PackedScene
+		if pacote == null:
+			continue
+		var raiz := pacote.instantiate()
+		var ent := raiz.get_node_or_null("Entities")
+		var andar: String = str(raiz.get("nome")) if raiz.get("nome") != null else str(cena).get_file()
+		if ent:
+			var todos: Dictionary = andar_gd.grupos_de_monstros(ent, true)
+			for grupo in todos:
+				for n in todos[grupo]:
+					lista.append({"chave": "%s:Entities/%s" % [cena, n.name], "grupo": grupo, "andar": andar})
+			var comuns: Dictionary = andar_gd.grupos_de_monstros(ent, false)
+			for grupo in comuns:
+				for k in extras:
+					lista.append({"chave": "%s:Entities/%s" % [cena, andar_gd.nome_da_copia(grupo, k)], "grupo": grupo, "andar": andar})
+		raiz.free()
+	_lista_monstros[dificuldade] = lista
+	return lista
 
 
 # --- flags -------------------------------------------------------------------------

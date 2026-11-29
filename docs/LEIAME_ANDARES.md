@@ -54,7 +54,7 @@ Para mover arquivos depois, faça isso **pelo FileSystem do editor do Godot**: e
 | Cena | Uso |
 |---|---|
 | `porta.tscn` | Porta de madeira com animação de 5 quadros. Usa o `mundo/portas/porta.gd` (o antigo `tscn/door.gd` de vocês). |
-| `portao.tscn` | Portão de grade (`mundo/portas/portao.gd`). Destrancado, abre como as portas. Com `trancado`, só abre pela alavanca. |
+| `portao.tscn` | Portão de grade (`mundo/portas/portao.gd`). Destrancado, abre como as portas. Com `trancado`, só abre pela alavanca. Com `exigir_monstros_mortos`, fica selado até todos os outros monstros do jogo morrerem (ver "Selo do santuário"). |
 | `porta_lateral.tscn` | Porta em parede vertical. O sprite é provisório, desenhado por mim. |
 
 **Posição de uma porta comum:** para um vão de 2 tiles nas colunas X e X+1, com o arco na linha L, a posição é `(X*16+16, L*16+19)`.
@@ -93,7 +93,7 @@ O contorno do prédio é quase o mesmo do 1º andar (sem a sala do sudeste), mas
 | **Porão** (sul) | Arena com 3 zumbis e os riscos na parede contando os dias. Separado da Arena por uma parede inteira (a porta lateral saiu). |
 | **Salão** | Aberto, sem colunas no meio. |
 | **Refúgio** (noroeste) | A única sala segura, com cama, baú e bilhete. Dá para descansar antes do chefe. |
-| **Santuário do Feiticeiro** (norte) | Fica mais alto: na frente há um patamar com escadinha (tiles em `Map/sombra` e `Map/escada`, colisão em `Colisoes/patamar do santuario`). Entrada pelo portão de grade (`Props/portao do santuario`); a placa ao lado diz "SÓ LEVA O MENINO QUEM PASSAR POR MIM.". Dentro: o chefão (wizard), 2 demônios, o trono, a mesa de velas e o **filho**, preso numa bolha de magia sobre um círculo mágico. |
+| **Santuário do Feiticeiro** (norte) | Fica mais alto: na frente há um patamar com escadinha (tiles em `Map/sombra` e `Map/escada`, colisão em `Colisoes/patamar do santuario`). Entrada pelo portão de grade (`Props/portao do santuario`), **selado até todos os outros monstros do jogo morrerem** (ver "Selo do santuário"); a placa ao lado diz "SÓ LEVA O MENINO QUEM PASSAR POR MIM.". Dentro: o chefão (wizard), 2 demônios, o trono, a mesa de velas e o **filho**, preso numa bolha de magia sobre um círculo mágico. |
 
 - **Sala do sudeste removida:** a sala que foi do chefe e depois do Ninho saiu do andar, junto com as aranhas pequenas, a Aranha-mãe e a escadaria bloqueada. Os tiles dela viraram o bloco escuro de fora (`1,1` da `Map/wall`), e a coluna 21 virou a parede externa (tile `0,1`, com o canto `5,3` embaixo), fechando o vão da antiga porta lateral da Arena.
 - **Poço da escada:** quem chega do 1º andar sai de um poço no chão, à direita do salão (`mundo/escada/poco.png`). Para voltar, ande até a beira e aperte **baixo**. O Pai desce os degraus, escurece e some atrás da borda; a borda é o nó `cobertura do poco`, que só aparece durante a descida.
@@ -101,6 +101,21 @@ O contorno do prédio é quase o mesmo do 1º andar (sem a sala do sudeste), mas
 - **Tochas e janelas da parede** vêm da pasta `assets/tile`, a mesma das paredes (a pasta `Dungeon Free` saiu do projeto):
   - `Props/tocha na parede 1` a `11`: a tocha de tigela de `Tiled_files/fire_animation.png` (colunas 2 e 3, 6 quadros de 48 px, `SpriteFrames_tocha_parede`), com `offset` (-6, 0) para a haste ficar no ponto do nó;
   - `Props/janela gradeada 4` (as 1, 2 e 3 saíram): a janela com grade de `Tiled_files/walls_floor.png`, recorte `Rect2(192, 416, 32, 32)`.
+
+### Selo do santuário
+
+O portão do Santuário do Feiticeiro (`Props/portao do santuario`, com `exigir_monstros_mortos = true` no `portao.gd`) só abre depois que **todos os outros monstros do jogo** morrem, nos dois andares.
+
+- **Quem conta:** todos os monstros de `Entities` dos andares em `Jogo.ANDARES`, chefes inclusive (Bruxa e Frankie), e também as cópias da dificuldade. Os monstros de dentro do santuário não contam: são os grupos em `Jogo.GRUPOS_DO_SANTUARIO` (`feiticeiro espectral` e `demonio feiticeiro`).
+- **Enquanto está selado:**
+  - chegar perto mostra "Uma força sombria sela o portão. Ainda restam 3 monstros (1 no 1º andar, 2 no 2º andar).", que é o `mensagem_selado`;
+  - o portão não abre e o santuário não acende.
+- **Quando o último cai,** em qualquer andar, aparece "Todos os monstros caíram. O selo do portão do santuário se desfez.". Daí em diante o portão abre como um portão comum.
+- **Como a contagem funciona:**
+  - `Jogo.monstros_restantes()` confere cada monstro contra o save (`mortos`), então funciona também para o andar que não está aberto;
+  - a lista sai das próprias cenas dos andares, que são abertas fora da árvore uma vez por dificuldade, no fade de entrada do andar;
+  - o grupo e o nome das cópias seguem as funções estáticas do `andar.gd` (`grupos_de_monstros`, `nome_do_grupo` e `nome_da_copia`).
+- **Monstro novo:** basta pôr o monstro em `Entities`, e ele já entra na conta. Se ele ficar dentro do santuário, ponha o grupo dele em `GRUPOS_DO_SANTUARIO`. Andar novo: acrescente a cena em `Jogo.ANDARES`.
 
 ## O filho (`personagens/filho/`)
 

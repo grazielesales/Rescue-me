@@ -3581,6 +3581,7 @@ position = Vector2(208, 35)
 
 [node name="portao do santuario" parent="Props" unique_id=524752839 instance=ExtResource("10_m8v4x")]
 position = Vector2(-144, 19)
+exigir_monstros_mortos = true
 
 [node name="porta porao" parent="Props" unique_id=1485174275 instance=ExtResource("9_d2ila")]
 position = Vector2(16, 179)
