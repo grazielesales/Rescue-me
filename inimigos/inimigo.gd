@@ -84,6 +84,13 @@ const LARGURA_MAX_COLISAO := 8.0  # um pouco menor que a do Pai (10)
 ## O desenho original do sprite olha para a direita?
 @export var sprite_olha_direita := true
 
+@export_group("Chefe")
+## Mostra a vida dele numa barra embaixo da tela (hud.gd, BarraChefe) enquanto
+## o Pai está na sala dele. A vida já vem com a dificuldade.
+@export var barra_de_vida := false
+## Nome escrito na barra. Vazio = o `tipo`.
+@export var nome_na_barra := ""
+
 var vida := 0
 var morto := false
 
@@ -150,6 +157,8 @@ func _ready() -> void:
 		return
 	add_to_group("inimigos")
 	add_to_group("atingiveis")
+	if barra_de_vida:
+		add_to_group("barra_chefe")
 	_dados = Itens.dados_inimigo(tipo)
 	vida = vida_maxima if vida_maxima > 0 else _dados.vida
 	# dificuldade (Itens.DIFICULDADES): Médio e Difícil dão mais vida
@@ -281,6 +290,15 @@ func destrancar(silencioso := false) -> void:
 	if not silencioso:
 		_piscar(Color(0.5, 0.8, 1.0))
 		Jogo.mostrar_mensagem("A energia caiu! Agora dá para machucar o Frankie.", 2.5, true)
+
+
+## A HUD mostra a barra de vida (barra_de_vida) enquanto isto for true: o Pai
+## está na sala deste monstro. Continua true depois da morte, até o nó sumir,
+## para a barra mostrar o zero antes de ir embora.
+func barra_visivel() -> bool:
+	if _escondido or _sala == null or not Jogo._pai_ativo():
+		return false
+	return _sala.contem(Jogo.pai.global_position)
 
 
 func _achar_sala() -> void:

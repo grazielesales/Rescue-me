@@ -6,6 +6,8 @@ extends CanvasLayer
 ## - canto superior direito, embaixo do andar: a "luz do filho" (Jogo.luz_filho), um orbe de vidro com
 ##   luz de vela que baixa a cada dano no Pai, até o filho ser libertado;
 ## - canto superior direito: andar atual;
+## - embaixo, no meio: a vida do chefe (BarraChefe, no fim do arquivo), só
+##   enquanto o Pai está na sala de um monstro com `barra_de_vida`;
 ## - canto inferior esquerdo: plaquinha com a arma equipada e os slots dos
 ##   atalhos 1, 2 e 3, com a arte do Pixel UI Fantasy (a mesma do livro).
 ##   Esse canto é ampliado pela maior escala inteira que cabe na janela.
@@ -39,6 +41,7 @@ var _vida := -1
 var _luz_titulo: Label
 var _luz_barra: OrbeLuz
 var _brilho_t := 2.0
+var _barra_chefe: BarraChefe
 
 
 func _ready() -> void:
@@ -106,6 +109,9 @@ func _ready() -> void:
 	_luz_titulo = _label("Luz do seu filho", 11, Color(COR_TEXTO, 0.8))
 	_luz_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_raiz.add_child(_luz_titulo)
+	# vida do chefe (embaixo, no meio)
+	_barra_chefe = BarraChefe.new()
+	_raiz.add_child(_barra_chefe)
 
 	_atualizar_armas()
 	visible = false
@@ -126,6 +132,10 @@ func _process(delta: float) -> void:
 	_canto_esq.scale = Vector2(e, e)
 	_canto_esq.size = _canto_esq.get_combined_minimum_size()
 	_canto_esq.position = Vector2(14, tela.y - _canto_esq.size.y * e - 14)
+	_barra_chefe.atualizar(_chefe_na_sala(), delta)
+	_barra_chefe.scale = Vector2(e, e)
+	_barra_chefe.size = _barra_chefe.get_combined_minimum_size()
+	_barra_chefe.position = Vector2(floorf((tela.x - _barra_chefe.size.x * e) / 2.0), tela.y - _barra_chefe.size.y * e - 18)
 
 	var luz_visivel := not Jogo.filho_livre()
 	_luz_titulo.visible = luz_visivel
@@ -145,6 +155,14 @@ func _process(delta: float) -> void:
 			if _coracoes[i].estado != "empty":
 				_coracoes[i].brilhar()
 				break
+
+
+## Monstro com barra de vida (grupo "barra_chefe") na sala onde o Pai está.
+func _chefe_na_sala() -> Node:
+	for n in get_tree().get_nodes_in_group("barra_chefe"):
+		if is_instance_valid(n) and n.barra_visivel():
+			return n
+	return null
 
 
 func _on_pai(pai: Node) -> void:
@@ -422,3 +440,108 @@ class Icone extends TextureRect:
 			a.region = Rect2(k * LADO, 0, LADO, LADO)
 			r.append(a)
 		return r
+
+
+## Barra de vida do chefe, embaixo e no meio da tela. Aparece enquanto o Pai
+## está na sala de um monstro com `barra_de_vida` (inimigo.gd, grupo
+## "barra_chefe") e mostra a vida real dele (já com a dificuldade: Médio e
+## Difícil dão mais vida, Jogo.multiplicador_vida). O pedaço perdido fica
+## dourado por um instante e depois desce (o "rastro" do dano).
+## Desenhada no espaço TELA_UI e ampliada pela escala inteira da HUD.
+class BarraChefe extends VBoxContainer:
+	const LARGURA := 220.0
+	const ALTURA_BARRA := 10.0
+	## Segundos até o rastro dourado começar a descer.
+	const ATRASO_RASTRO := 0.45
+	## Quanto da barra o rastro desce por segundo.
+	const VELOCIDADE_RASTRO := 0.5
+	const TEMPO_FADE := 0.3
+	const COR_TEXTO := Color(0.93, 0.88, 0.76)
+
+	## Monstro mostrado (null = escondendo).
+	var alvo: Node = null
+	var _nome: Label
+	var _numeros: Label
+	var _rastro: ProgressBar
+	var _barra: ProgressBar
+	var _ultima := -1.0
+	var _espera := 0.0
+
+	func _init() -> void:
+		theme = load("res://addons/pixel_ui_fantasy/themes/parchment.tres")
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		modulate.a = 0.0
+		visible = false
+		add_theme_constant_override("separation", 1)
+		var topo := HBoxContainer.new()
+		topo.custom_minimum_size.x = LARGURA
+		topo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(topo)
+		_nome = _rotulo()
+		_nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		topo.add_child(_nome)
+		_numeros = _rotulo()
+		_numeros.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		topo.add_child(_numeros)
+		# duas barras uma sobre a outra: o rastro dourado embaixo, a vida por cima
+		var pilha := Control.new()
+		pilha.custom_minimum_size = Vector2(LARGURA, ALTURA_BARRA)
+		pilha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pilha)
+		_rastro = _nova_barra(&"GoldBar")
+		pilha.add_child(_rastro)
+		_barra = _nova_barra(&"RedBar")
+		_barra.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+		pilha.add_child(_barra)
+
+	func _nova_barra(variacao: StringName) -> ProgressBar:
+		var b := ProgressBar.new()
+		b.theme_type_variation = variacao
+		b.show_percentage = false
+		b.min_value = 0.0
+		b.max_value = 1.0
+		b.step = 0.0
+		b.value = 1.0
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.set_anchors_preset(Control.PRESET_FULL_RECT)
+		return b
+
+	func _rotulo() -> Label:
+		var l := Label.new()
+		l.add_theme_color_override("font_color", COR_TEXTO)
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 2)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return l
+
+	## Chamado pela HUD todo quadro com o chefe da sala do Pai (ou null).
+	func atualizar(chefe: Node, delta: float) -> void:
+		if chefe != alvo and chefe != null:
+			alvo = chefe
+			_ultima = -1.0
+			var nome: String = chefe.nome_na_barra
+			_nome.text = nome if nome != "" else String(chefe.tipo)
+		elif chefe == null:
+			alvo = null
+		# aparece e some devagar
+		var a: float = move_toward(modulate.a, 1.0 if alvo else 0.0, delta / TEMPO_FADE)
+		modulate.a = a
+		visible = a > 0.0
+		if alvo == null:
+			return
+		var maxima := maxi(1, int(alvo.vida_maxima))
+		var vida := clampi(int(alvo.vida), 0, maxima)
+		var fracao := float(vida) / maxima
+		_numeros.text = "%d / %d" % [vida, maxima]
+		_barra.value = fracao
+		if _ultima < 0.0:  # primeira vez com este chefe: sem rastro
+			_rastro.value = fracao
+		elif fracao < _ultima:
+			_espera = ATRASO_RASTRO
+		_ultima = fracao
+		if fracao >= _rastro.value:
+			_rastro.value = fracao
+		elif _espera > 0.0:
+			_espera -= delta
+		else:
+			_rastro.value = move_toward(_rastro.value, fracao, VELOCIDADE_RASTRO * delta)

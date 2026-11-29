@@ -4514,6 +4514,8 @@ largura_corpo = 14.0
 
 [node name="feiticeiro espectral" parent="Entities" unique_id=1447291914 instance=ExtResource("23_2aa8j")]
 position = Vector2(-89, -49)
+barra_de_vida = true
+nome_na_barra = "Feiticeiro Espectral"
 
 [node name="demonio feiticeiro 1" parent="Entities" unique_id=1893072735 instance=ExtResource("demonio_cena")]
 position = Vector2(-148, -38)

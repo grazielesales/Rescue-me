@@ -117,6 +117,21 @@ O portão do Santuário do Feiticeiro (`Props/portao do santuario`, com `exigir_
   - o grupo e o nome das cópias seguem as funções estáticas do `andar.gd` (`grupos_de_monstros`, `nome_do_grupo` e `nome_da_copia`).
 - **Monstro novo:** basta pôr o monstro em `Entities`, e ele já entra na conta. Se ele ficar dentro do santuário, ponha o grupo dele em `GRUPOS_DO_SANTUARIO`. Andar novo: acrescente a cena em `Jogo.ANDARES`.
 
+### Barra de vida do chefe
+
+Enquanto o Pai está dentro do Santuário, aparece embaixo, no meio da tela, a barra de vida do **Feiticeiro Espectral**. Ela fica na HUD (`jogo/hud.gd`, classe `BarraChefe`).
+
+- **O que mostra:**
+  - o nome (`nome_na_barra`) e a vida real, por exemplo "28 / 28";
+  - a barra vermelha (`RedBar` do tema parchment) desce na hora do golpe, inclusive com dano de veneno;
+  - o pedaço perdido fica dourado (`GoldBar`) por `ATRASO_RASTRO` (0,45 s) e depois desce até a vida atual.
+- **Dificuldade:** a barra lê `vida` e `vida_maxima` do próprio monstro, que já vêm multiplicadas por `Jogo.multiplicador_vida()`. O chefe tem 20 de vida no Fácil, 28 no Médio e 36 no Difícil.
+- **Quando aparece:**
+  - surge em 0,3 s quando o Pai entra na sala do chefe e some quando ele sai ou morre;
+  - quando o chefe morre, a barra continua mostrando 0 até ele sumir da tela, e só então vai embora;
+  - se o chefe já morreu no save, a barra não aparece.
+- **Para outro chefe:** marque `barra_de_vida` no grupo **Chefe** do Inspector do monstro (`inimigo.gd`). Ele entra no grupo `barra_chefe`, e a HUD mostra a barra enquanto o Pai está na sala dele (`barra_visivel()`). Hoje só o `feiticeiro espectral` do 2º andar usa isso.
+
 ## O filho (`personagens/filho/`)
 
 - Cena `filho.tscn` com o script `filho.gd`. No 2º andar ele é o nó `Entities/filho`, em (8, -30), na ponta leste do Santuário do Feiticeiro, sobre o círculo mágico `Props/circulo do santuario`.
