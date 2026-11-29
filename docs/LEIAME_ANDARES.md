@@ -54,7 +54,7 @@ Para mover arquivos depois, faça isso **pelo FileSystem do editor do Godot**: e
 | Cena | Uso |
 |---|---|
 | `porta.tscn` | Porta de madeira com animação de 5 quadros. Usa o `mundo/portas/porta.gd` (o antigo `tscn/door.gd` de vocês). |
-| `portao.tscn` | Portão de grade (`mundo/portas/portao.gd`). Destrancado, abre como as portas. Com `trancado`, só abre pela alavanca. |
+| `portao.tscn` | Portão de grade (`mundo/portas/portao.gd`). Destrancado, abre como as portas. Com `trancado`, só abre pela alavanca. Com `exigir_monstros_mortos`, fica selado até todos os outros monstros do jogo morrerem (ver "Selo do santuário"). |
 | `porta_lateral.tscn` | Porta em parede vertical. O sprite é provisório, desenhado por mim. |
 
 **Posição de uma porta comum:** para um vão de 2 tiles nas colunas X e X+1, com o arco na linha L, a posição é `(X*16+16, L*16+19)`.
@@ -93,7 +93,7 @@ O contorno do prédio é quase o mesmo do 1º andar (sem a sala do sudeste), mas
 | **Porão** (sul) | Arena com 3 zumbis e os riscos na parede contando os dias. Separado da Arena por uma parede inteira (a porta lateral saiu). |
 | **Salão** | Aberto, sem colunas no meio. |
 | **Refúgio** (noroeste) | A única sala segura, com cama, baú e bilhete. Dá para descansar antes do chefe. |
-| **Santuário do Feiticeiro** (norte) | Fica mais alto: na frente há um patamar com escadinha (tiles em `Map/sombra` e `Map/escada`, colisão em `Colisoes/patamar do santuario`). Entrada pelo portão de grade (`Props/portao do santuario`); a placa ao lado diz "SÓ LEVA O MENINO QUEM PASSAR POR MIM.". Dentro: o chefão (wizard), 2 demônios, o trono, a mesa de velas e o **filho**, preso numa bolha de magia sobre um círculo mágico. |
+| **Santuário do Feiticeiro** (norte) | Fica mais alto: na frente há um patamar com escadinha (tiles em `Map/sombra` e `Map/escada`, colisão em `Colisoes/patamar do santuario`). Entrada pelo portão de grade (`Props/portao do santuario`), **selado até todos os outros monstros do jogo morrerem** (ver "Selo do santuário"); a placa ao lado diz "SÓ LEVA O MENINO QUEM PASSAR POR MIM.". Dentro: o chefão (wizard), 2 demônios, o trono, a mesa de velas e o **filho**, preso numa bolha de magia sobre um círculo mágico. |
 
 - **Sala do sudeste removida:** a sala que foi do chefe e depois do Ninho saiu do andar, junto com as aranhas pequenas, a Aranha-mãe e a escadaria bloqueada. Os tiles dela viraram o bloco escuro de fora (`1,1` da `Map/wall`), e a coluna 21 virou a parede externa (tile `0,1`, com o canto `5,3` embaixo), fechando o vão da antiga porta lateral da Arena.
 - **Poço da escada:** quem chega do 1º andar sai de um poço no chão, à direita do salão (`mundo/escada/poco.png`). Para voltar, ande até a beira e aperte **baixo**. O Pai desce os degraus, escurece e some atrás da borda; a borda é o nó `cobertura do poco`, que só aparece durante a descida.
@@ -101,6 +101,36 @@ O contorno do prédio é quase o mesmo do 1º andar (sem a sala do sudeste), mas
 - **Tochas e janelas da parede** vêm da pasta `assets/tile`, a mesma das paredes (a pasta `Dungeon Free` saiu do projeto):
   - `Props/tocha na parede 1` a `11`: a tocha de tigela de `Tiled_files/fire_animation.png` (colunas 2 e 3, 6 quadros de 48 px, `SpriteFrames_tocha_parede`), com `offset` (-6, 0) para a haste ficar no ponto do nó;
   - `Props/janela gradeada 4` (as 1, 2 e 3 saíram): a janela com grade de `Tiled_files/walls_floor.png`, recorte `Rect2(192, 416, 32, 32)`.
+
+### Selo do santuário
+
+O portão do Santuário do Feiticeiro (`Props/portao do santuario`, com `exigir_monstros_mortos = true` no `portao.gd`) só abre depois que **todos os outros monstros do jogo** morrem, nos dois andares.
+
+- **Quem conta:** todos os monstros de `Entities` dos andares em `Jogo.ANDARES`, chefes inclusive (Bruxa e Frankie), e também as cópias da dificuldade. Os monstros de dentro do santuário não contam: são os grupos em `Jogo.GRUPOS_DO_SANTUARIO` (`feiticeiro espectral` e `demonio feiticeiro`).
+- **Enquanto está selado:**
+  - chegar perto mostra "Uma força sombria sela o portão. Ainda restam 3 monstros (1 no 1º andar, 2 no 2º andar).", que é o `mensagem_selado`;
+  - o portão não abre e o santuário não acende.
+- **Quando o último cai,** em qualquer andar, aparece "Todos os monstros caíram. O selo do portão do santuário se desfez.". Daí em diante o portão abre como um portão comum.
+- **Como a contagem funciona:**
+  - `Jogo.monstros_restantes()` confere cada monstro contra o save (`mortos`), então funciona também para o andar que não está aberto;
+  - a lista sai das próprias cenas dos andares, que são abertas fora da árvore uma vez por dificuldade, no fade de entrada do andar;
+  - o grupo e o nome das cópias seguem as funções estáticas do `andar.gd` (`grupos_de_monstros`, `nome_do_grupo` e `nome_da_copia`).
+- **Monstro novo:** basta pôr o monstro em `Entities`, e ele já entra na conta. Se ele ficar dentro do santuário, ponha o grupo dele em `GRUPOS_DO_SANTUARIO`. Andar novo: acrescente a cena em `Jogo.ANDARES`.
+
+### Barra de vida do chefe
+
+Enquanto o Pai está dentro do Santuário, aparece embaixo, no meio da tela, a barra de vida do **Feiticeiro Espectral**. Ela fica na HUD (`jogo/hud.gd`, classe `BarraChefe`).
+
+- **O que mostra:**
+  - o nome (`nome_na_barra`) e a vida real, por exemplo "28 / 28";
+  - a barra vermelha (`RedBar` do tema parchment) desce na hora do golpe, inclusive com dano de veneno;
+  - o pedaço perdido fica dourado (`GoldBar`) por `ATRASO_RASTRO` (0,45 s) e depois desce até a vida atual.
+- **Dificuldade:** a barra lê `vida` e `vida_maxima` do próprio monstro, que já vêm multiplicadas por `Jogo.multiplicador_vida()`. O chefe tem 20 de vida no Fácil, 28 no Médio e 36 no Difícil.
+- **Quando aparece:**
+  - surge em 0,3 s quando o Pai entra na sala do chefe e some quando ele sai ou morre;
+  - quando o chefe morre, a barra continua mostrando 0 até ele sumir da tela, e só então vai embora;
+  - se o chefe já morreu no save, a barra não aparece.
+- **Para outro chefe:** marque `barra_de_vida` no grupo **Chefe** do Inspector do monstro (`inimigo.gd`). Ele entra no grupo `barra_chefe`, e a HUD mostra a barra enquanto o Pai está na sala dele (`barra_visivel()`). Hoje só o `feiticeiro espectral` do 2º andar usa isso.
 
 ## O filho (`personagens/filho/`)
 
@@ -264,7 +294,7 @@ Os móveis são todos da pasta `assets/Demo` (a mesma dos computadores da Sala d
 
 ### Arma certa para cada monstro do 1º andar
 
-Nenhum monstro morre com 1 golpe, nem com a arma mais forte contra ele (por isso a aranha pequena tem vida 9 e o esqueleto, 12). Cada monstro tem uma fraqueza: a arma dele tem `bonus` contra aquele `tipo` (campo `bonus` em `Itens.ARMAS`; o Pai soma o bônus ao dano no golpe).
+Os números desta seção são os do **Fácil** (ver "Dificuldade": no Médio e no Difícil a vida sobe). Nenhum monstro morre com 1 golpe, nem com a arma mais forte contra ele (por isso a aranha pequena tem vida 9 e o esqueleto, 12). Cada monstro tem uma fraqueza: a arma dele tem `bonus` contra aquele `tipo` (campo `bonus` em `Itens.ARMAS`; o Pai soma o bônus ao dano no golpe).
 
 | Monstro | Arma mais forte | Dano contra ele | Como conseguir a arma |
 |---|---|---|---|
@@ -392,10 +422,34 @@ A bruxa é a **Wizard sheet** de GandalfHardcore (`bruxa/Wizard sheet.png`, quad
   - a dica "E: ler";
   - o painel de texto dos bilhetes.
 
+## Dificuldade (`Itens.DIFICULDADES`)
+
+No **Novo jogo** o menu pergunta a dificuldade: Fácil, Médio ou Difícil. O foco começa no Médio, e cada opção mostra o que muda. A escolha fica no save (`Jogo.dificuldade`) e aparece na pausa. Recomeçar depois de a luz do filho apagar, ou com Ctrl+Shift+N, mantém a mesma dificuldade. Um save de antes desta mudança abre como Fácil, que é o balanceamento antigo do jogo.
+
+| | Fácil | Médio | Difícil |
+|---|---|---|---|
+| Vida dos monstros (`vida`) | normal | +40% | +80% |
+| Monstros a mais por grupo (`extras`) | 0 | +1 | +2 |
+| Dano no Pai até a luz do filho apagar (`danos_luz`) | 25 | 16 | 10 |
+
+- **Vida:** vale para todos os monstros, chefes também (`inimigo.gd`, arredondada). Exemplos no Médio/Difícil: aranha pequena 13/16, esqueleto 17/22, Frankie 31/40, Feiticeiro 28/36.
+- **Monstros a mais** (`andares/andar.gd`, `_criar_monstros_extras`):
+  - grupo = monstros em `Entities` com o mesmo nome tirando o número do fim (`zumbi porao 1`, `2`, `3` são o grupo `zumbi porao`);
+  - a cópia nasce entre dois monstros do grupo, para ficar na mesma sala; se o monstro está sozinho, ela nasce a 8 px dele;
+  - o nome da cópia é `<grupo> extra N` e não muda entre uma abertura e outra, então a morte dela vai para o save como a de qualquer monstro. As arenas contam as cópias, e elas soltam os mesmos materiais;
+  - **chefes não ganham cópias** (campo `"chefe": true` em `Itens.INIMIGOS`: Bruxa, Frankie, Feiticeiro espectral, e também a Chama sombria e a Aranha-mãe, que estão fora de uso);
+  - as cópias são feitas no `_enter_tree` do andar, antes do `_ready` dos monstros, porque o `_ready` do `inimigo.gd` muda a posição e a escala deles.
+- **Quantos monstros ficam (Fácil / Médio / Difícil):**
+  - 1º andar: mini aranhas 3/4/5, esqueletos da tumba 3/4/5;
+  - 2º andar: criaturas do Laboratório 2/3/4, aranha grande do Depósito 1/2/3, zumbis 3/4/5, esqueletos da Arena 3/4/5, demônios do Santuário 2/3/4.
+- **Luz do filho:** cada ponto de dano no Pai apaga `1/danos_luz` da luz (`Jogo.pai_levou_dano`).
+- **Para ajustar:** mude os números em `Itens.DIFICULDADES`. O texto do menu é montado a partir deles, menos a frase de `descricao`.
+- **Cuidado ao posicionar monstros:** se o ponto entre dois monstros do mesmo grupo cair em cima de um móvel, a cópia nasce encostada nele. Para evitar, mova um dos dois ou troque o número do nome para separar os grupos.
+
 ## Save (`jogo/jogo.gd`)
 
 - Arquivo: `user://save.json` (no Windows, `%APPDATA%\Godot\app_userdata\RescueMe\save.json`). É JSON legível.
-- Guarda: inventário, armas, atalhos (slots e o atual), curativos, receitas, melhorias, monstros e caixas destruídos, salas visitadas e vencidas, tipos derrotados, materiais no chão, `flags` e o checkpoint.
+- Guarda: inventário, armas, atalhos (slots e o atual), curativos, receitas, melhorias, monstros e caixas destruídos, salas visitadas e vencidas, tipos derrotados, materiais no chão, `flags`, o checkpoint, a luz do filho e a `dificuldade`.
 - **Quando grava:**
   - sempre que o checkpoint muda (`Jogo.definir_checkpoint()`): primeira entrada num andar, chegada por escada e sala-arena vencida;
   - ao fechar a janela. O Pai volta ao último checkpoint, mas o que ele pegou depois disso fica.
@@ -439,19 +493,27 @@ A bruxa é a **Wizard sheet** de GandalfHardcore (`bruxa/Wizard sheet.png`, quad
 - Teclado: setas cima/baixo escolhem, esquerda/direita trocam a fita, Enter/Espaço criam, R/Esc fecham.
 - O livro é desenhado em 428x242 pixels e ampliado pela maior escala inteira que cabe na janela.
 
-## Telas: menu inicial, pausa e créditos (`jogo/telas/`)
+## Telas: menu inicial, carta do filho, pausa e créditos (`jogo/telas/`)
 
 Todas usam o tema parchment do Pixel UI Fantasy, como o livro: são montadas num espaço de 428×242 e ampliadas pela maior escala inteira que cabe na janela (`tela_pixel.gd`, a base das três).
 
 | Tela | Como abre | O que tem |
 |---|---|---|
-| Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Créditos e Sair. Novo jogo com save pede confirmação ("Voltar" é o padrão). Toca a música do 1º andar. |
-| Pausa (`pausa.gd`) | **Esc** durante o jogo (o `Jogo` cria) | o jogo para; mostra as teclas e o volume Geral, Música e Efeitos (barramentos `Master`, `Musica` e `Efeitos`). Botões: Continuar, Menu inicial (salva antes) e Sair do jogo (salva antes). Esc fecha. |
+| Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Volume, Créditos e Sair. Novo jogo abre a escolha da dificuldade (ver "Dificuldade") e, com save, pede confirmação ("Voltar" é o padrão). Volume abre a janela de volume (Voltar ou Esc fecham). Toca a música do 1º andar. |
+| Carta do filho (`carta_filho.gd`) | **Novo jogo** do menu, depois da dificuldade (e da confirmação, se havia save). Continuar não mostra | o pedido de socorro do filho, escrito com sangue num pergaminho, letra a letra. Qualquer tecla escreve tudo de uma vez; depois, a próxima tecla começa o jogo. |
+| Pausa (`pausa.gd`) | **Esc** durante o jogo (o `Jogo` cria) | o jogo para; mostra as teclas e o controle de volume. Botões: Continuar, Menu inicial (salva antes) e Sair do jogo (salva antes). Esc fecha. |
 | Créditos (`creditos.gd`) | botão do menu, e sozinho no fim do jogo | sobem pela tela: o grupo, sons, a arte de terceiros e "Obrigado por jogar". Esc, Enter ou clique pulam. |
 
-- **Volume:** fica em `user://config.cfg` (não no save; sobrevive a um Novo jogo) e é aplicado ao abrir o jogo.
+- **Controle de volume** (`jogo/telas/controle_volume.gd`, no menu inicial e na pausa): uma linha para cada canal, **Geral**, **Música** e **Sons** (barramentos `Master`, `Musica` e `Efeitos`). Cada linha tem a barra (0 a 100%, de 5 em 5) e a caixa **Mudo**.
+  - Mudo e nível são separados: tirar o mudo volta ao nível de antes (se estava em 0%, volta em 50%). Mexer na barra de um canal mudo tira o mudo.
+  - Geral mudo (ou em 0%) cala tudo, e as outras linhas ficam apagadas.
+  - Mexer em Geral ou Sons toca um som de teste (`interface/mover`); a música se ouve sozinha.
+  - Pelo teclado: setas cima/baixo trocam de controle, esquerda/direita mexem na barra, Enter marca o Mudo.
+- **Onde fica o volume:** a classe `Volume` (`jogo/volume.gd`) guarda nível e mudo em `user://config.cfg`, seções `volume` e `mudo` (não no save: sobrevive a um Novo jogo). O `Jogo` aplica ao abrir o jogo, e as telas salvam ao fechar. Um `config.cfg` antigo, só com a seção `volume`, continua valendo (sem mudo).
+- **Canal novo:** crie o barramento no `default_bus_layout.tres` e acrescente `[barramento, nome]` em `Volume.CANAIS`. A linha aparece sozinha nas duas telas.
 - **Fim do jogo:** ao fechar o texto do reencontro com o filho (flag `filho_resgatado`), `Jogo.terminar_jogo()` escurece a tela, rola os créditos e volta ao menu. Quando a fuga depois do chefe existir, é só chamar `terminar_jogo()` no fim dela, no lugar do `filho.gd`.
 - **Arte nos créditos:** a lista fica em `ARTE`, no começo do `creditos.gd` (`[obra, autor, licença]`). Pacote novo em `assets/` com licença que pede crédito entra ali.
+- **Carta do filho** (`carta_filho.gd`): o texto fica em `PARAGRAFOS`, no começo do arquivo, e a quebra de linha é automática. As letras saem vermelhas e escurecem ao secar; algumas escorrem. Antes da última linha há um silêncio com a porta rangendo; a última linha sai tremida e rápida, e o "-" final vira um risco arrastado pelo papel, com o grito do feiticeiro (`inimigos/feiticeiro_ataque`) e o papel tremendo. A música para enquanto a carta está aberta. Tudo é desenhado com semente fixa: a carta é sempre igual.
 
 ## Gerar o executável (Windows)
 

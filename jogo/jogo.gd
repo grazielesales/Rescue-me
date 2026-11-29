@@ -51,16 +51,19 @@ var _proximo_drop := 0
 ## Marcas livres do jogo (chaves pegas, alavancas puxadas...). Valores simples:
 ## bool, número ou texto. Vão no save. Use set_flag / get_flag.
 var flags := {}
+## Dificuldade do jogo atual (id de Itens.DIFICULDADES), escolhida no Novo jogo
+## e guardada no save. Não volta ao padrão em _estado_inicial: recomeçar depois
+## da luz do filho apagar mantém a mesma dificuldade.
+var dificuldade := Itens.DIFICULDADE_PADRAO
 
 # --- luz do filho -------------------------------------------------------------------
 ## A luz do filho (preso com o chefe) só se apaga quando o Pai se machuca:
-## cada ponto de vida perdido apaga PERDA_LUZ_POR_DANO da luz. Se chegar a zero
+## cada ponto de vida perdido apaga 1/danos_luz da luz (danos_luz depende da
+## dificuldade, em Itens.DIFICULDADES). Se chegar a zero
 ## antes de ele ser libertado, o filho não pôde ser salvo e o jogo recomeça do
 ## zero (tela de fim_filho.gd + música triste).
 ## Luz cheia (a escala ficou em "segundos" por causa do save antigo).
 const TEMPO_LUZ_FILHO := 600.0
-## Fração da luz que cada ponto de dano no Pai apaga (0.04 = 25 pontos de dano até apagar).
-const PERDA_LUZ_POR_DANO := 0.04
 ## Marca de quando a bolha estoura (o chefe caiu): a luz para de cair.
 const FLAG_FILHO_LIVRE := "filho_libertado"
 ## Avisos quando a luz passa dessas frações.
@@ -172,7 +175,8 @@ func _ready() -> void:
 	add_child(_inv)
 	_tela_fim = preload("res://jogo/fim_filho.gd").new()
 	add_child(_tela_fim)
-	_pausa = preload("res://jogo/telas/pausa.gd").new()  # aplica o volume salvo
+	Volume.carregar()  # volume e mudo salvos em user://config.cfg
+	_pausa = preload("res://jogo/telas/pausa.gd").new()
 	_pausa.name = "Pausa"
 	add_child(_pausa)
 	_creditos = preload("res://jogo/telas/creditos.gd").new()
@@ -300,7 +304,11 @@ func sala_concluida(chave: String) -> bool:
 
 
 func registrar_morte(chave: String, tipo: String) -> void:
+	var ja_estava := mortos.has(chave)
 	mortos[chave] = true
+	if not ja_estava and _conta_para_o_santuario(chave) and monstros_restantes().is_empty():
+		Som.tocar("mundo/sala_vencida", 0.0, 0.8, 0.0)
+		mostrar_mensagem("Todos os monstros caíram. O selo do portão do santuário se desfez.", 4.0, true)
 	if tipo == "" or tipos_derrotados.has(tipo):
 		return
 	tipos_derrotados[tipo] = true
@@ -311,6 +319,83 @@ func registrar_morte(chave: String, tipo: String) -> void:
 
 func esta_morto(chave: String) -> bool:
 	return mortos.has(chave)
+
+
+# --- monstros de todos os andares (portão do santuário) ---------------------------------
+
+## Andares do jogo. O portão do santuário (portao.gd, `exigir_monstros_mortos`)
+## só abre quando todos os monstros deles estiverem mortos, menos os de
+## GRUPOS_DO_SANTUARIO.
+const ANDARES := ["res://andares/andar1.tscn", "res://andares/andar2.tscn"]
+## Grupos de monstros (nome sem o número, ver andar.gd) que ficam dentro do
+## santuário do feiticeiro e por isso não contam.
+const GRUPOS_DO_SANTUARIO := ["feiticeiro espectral", "demonio feiticeiro"]
+## (andar.gd é carregado na hora: ele usa o próprio Jogo, e um preload aqui fecharia um ciclo)
+const SCRIPT_ANDAR := "res://andares/andar.gd"
+## dificuldade -> [{"chave", "grupo", "andar"}] de todos os monstros, com as
+## cópias da dificuldade. Montada uma vez (abre as cenas dos andares fora da árvore).
+var _lista_monstros := {}
+
+
+## Monta a lista dos monstros de todos os andares (o andar.gd chama ao abrir,
+## para a primeira contagem não travar o jogo no meio da luta).
+func preparar_lista_de_monstros() -> void:
+	_todos_os_monstros()
+
+
+## Monstros vivos que ainda trancam o santuário (todos os andares).
+func monstros_restantes() -> Array:
+	return _todos_os_monstros().filter(func(m: Dictionary) -> bool:
+		return not (m.grupo in GRUPOS_DO_SANTUARIO) and not esta_morto(m.chave))
+
+
+## "3 monstros (1 no 1º andar, 2 no 2º andar)".
+func descrever_monstros_restantes() -> String:
+	var restantes := monstros_restantes()
+	var por_andar := {}
+	for m in restantes:
+		por_andar[m.andar] = por_andar.get(m.andar, 0) + 1
+	var partes: Array[String] = []
+	for andar in por_andar:
+		partes.append("%d no %s" % [por_andar[andar], andar])
+	var total: String = "1 monstro" if restantes.size() == 1 else "%d monstros" % restantes.size()
+	return "%s (%s)" % [total, ", ".join(partes)]
+
+
+func _conta_para_o_santuario(chave: String) -> bool:
+	for m in _todos_os_monstros():
+		if m.chave == chave:
+			return not (m.grupo in GRUPOS_DO_SANTUARIO)
+	return false
+
+
+## As chaves seguem a do inimigo.gd: "<cena>:Entities/<nome do nó>". As
+## cópias da dificuldade usam os mesmos nomes que o andar.gd dá a elas.
+func _todos_os_monstros() -> Array:
+	if _lista_monstros.has(dificuldade):
+		return _lista_monstros[dificuldade]
+	var lista := []
+	var extras := monstros_extras()
+	var andar_gd: GDScript = load(SCRIPT_ANDAR)
+	for cena in ANDARES:
+		var pacote := load(cena) as PackedScene
+		if pacote == null:
+			continue
+		var raiz := pacote.instantiate()
+		var ent := raiz.get_node_or_null("Entities")
+		var andar: String = str(raiz.get("nome")) if raiz.get("nome") != null else str(cena).get_file()
+		if ent:
+			var todos: Dictionary = andar_gd.grupos_de_monstros(ent, true)
+			for grupo in todos:
+				for n in todos[grupo]:
+					lista.append({"chave": "%s:Entities/%s" % [cena, n.name], "grupo": grupo, "andar": andar})
+			var comuns: Dictionary = andar_gd.grupos_de_monstros(ent, false)
+			for grupo in comuns:
+				for k in extras:
+					lista.append({"chave": "%s:Entities/%s" % [cena, andar_gd.nome_da_copia(grupo, k)], "grupo": grupo, "andar": andar})
+		raiz.free()
+	_lista_monstros[dificuldade] = lista
+	return lista
 
 
 # --- flags -------------------------------------------------------------------------
@@ -397,6 +482,7 @@ func salvar() -> bool:
 		"proximo_drop": _proximo_drop,
 		"flags": flags,
 		"luz_filho": luz_filho,
+		"dificuldade": dificuldade,
 	}
 	var tmp := caminho_save + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -465,6 +551,10 @@ func carregar() -> bool:
 		# o JSON lê todo número como float; inteiros voltam a ser int
 		flags[nome] = int(v) if v is float and v == floorf(v) else v
 	luz_filho = clampf(float(dados.get("luz_filho", TEMPO_LUZ_FILHO)), 0.0, TEMPO_LUZ_FILHO)
+	# saves de antes das dificuldades não têm o campo: eram o Fácil
+	dificuldade = str(dados.get("dificuldade", Itens.DIFICULDADE_PADRAO))
+	if not Itens.DIFICULDADES.has(dificuldade):
+		dificuldade = Itens.DIFICULDADE_PADRAO
 	inventario_mudou.emit()
 	armas_mudou.emit()
 	return true
@@ -477,11 +567,14 @@ func _migrar_save(dados: Dictionary, _versao: int) -> Dictionary:
 
 ## Apaga o save e recomeça do 1º andar (botão "Novo jogo" do menu inicial e
 ## Ctrl+Shift+N em desenvolvimento). `mensagem` vazia = não mostra nada ao
-## recomeçar.
-func novo_jogo(mensagem := "Novo jogo (save apagado).") -> void:
+## recomeçar. `nova_dificuldade` (id de Itens.DIFICULDADES) vazia = mantém a
+## atual (Ctrl+Shift+N e o recomeço depois da luz do filho apagar).
+func novo_jogo(mensagem := "Novo jogo (save apagado).", nova_dificuldade := "") -> void:
 	if _trocando:
 		return
 	_trocando = true
+	if Itens.DIFICULDADES.has(nova_dificuldade):
+		dificuldade = nova_dificuldade
 	if _livro.visible:
 		_livro.fechar()
 	if _inv.visible:
@@ -811,7 +904,22 @@ func fade(alvo: float, tempo: float) -> void:
 
 ## Chamado pelo pai.gd quando ele perde vida: apaga um pedaço da luz.
 func pai_levou_dano(qtd: int) -> void:
-	_gastar_luz_filho(TEMPO_LUZ_FILHO * PERDA_LUZ_POR_DANO * qtd)
+	_gastar_luz_filho(TEMPO_LUZ_FILHO * qtd / float(maxi(1, dados_dificuldade().danos_luz)))
+
+
+## Tabela da dificuldade atual (Itens.DIFICULDADES).
+func dados_dificuldade() -> Dictionary:
+	return Itens.dados_dificuldade(dificuldade)
+
+
+## Quanto a vida dos monstros é multiplicada na dificuldade atual.
+func multiplicador_vida() -> float:
+	return float(dados_dificuldade().vida)
+
+
+## Cópias a mais em cada grupo de monstros comuns (andar.gd).
+func monstros_extras() -> int:
+	return int(dados_dificuldade().extras)
 
 
 ## 1 = luz cheia, 0 = apagada.

@@ -1,14 +1,12 @@
 extends TelaPixel
 ## Pausa (Esc durante o jogo; criada pelo autoload Jogo). O jogo para e a tela
-## mostra as teclas e o volume (geral, música e efeitos, os barramentos do
-## default_bus_layout.tres). O volume fica guardado em user://config.cfg e é
-## aplicado ao abrir o jogo. Esc ou "Continuar" voltam ao jogo.
+## mostra as teclas e o volume (Geral, Música e Sons, com mudo em cada um:
+## jogo/telas/controle_volume.gd). O volume fica em user://config.cfg (classe
+## Volume) e é salvo ao fechar. Embaixo do volume aparece a dificuldade do
+## jogo (só para ver: ela é escolhida no Novo jogo). Esc ou "Continuar" voltam ao jogo.
 
 signal fechou
 
-const CONFIG := "user://config.cfg"
-## Barramento -> nome na tela.
-const VOLUMES := [["Master", "Geral"], ["Musica", "Música"], ["Efeitos", "Efeitos"]]
 const CONTROLES := [
 	["WASD / setas", "andar"],
 	["Clique", "atacar (mira no mouse)"],
@@ -21,8 +19,8 @@ const CONTROLES := [
 	["Esc", "pausa"],
 ]
 
-var _sliders := {}
-var _valores := {}
+var _volume: ControleVolume
+var _dificuldade: Label
 var _continuar: Button
 
 
@@ -65,26 +63,10 @@ func _ready() -> void:
 	var dir := VBoxContainer.new()
 	dir.add_theme_constant_override("separation", 2)
 	dir.add_child(_rotulo("Volume", COR_TINTA))
-	for v in VOLUMES:
-		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 4)
-		var nome := _rotulo(v[1], COR_TINTA_FRACA)
-		nome.custom_minimum_size.x = 48
-		linha.add_child(nome)
-		var s := HSlider.new()
-		s.min_value = 0.0
-		s.max_value = 1.0
-		s.step = 0.05
-		s.custom_minimum_size = Vector2(70, 12)
-		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		linha.add_child(s)
-		var pct := _rotulo("", COR_TINTA)
-		pct.custom_minimum_size.x = 24
-		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		linha.add_child(pct)
-		s.value_changed.connect(_mudou_volume.bind(v[0], pct))
-		_sliders[v[0]] = s
-		dir.add_child(linha)
+	_volume = ControleVolume.new()
+	dir.add_child(_volume)
+	_dificuldade = _rotulo("", COR_TINTA_FRACA)
+	dir.add_child(_dificuldade)
 	colunas.add_child(dir)
 
 	var botoes := HBoxContainer.new()
@@ -106,8 +88,6 @@ func _ready() -> void:
 	janela.position = ((TELA - janela.size) / 2.0).floor() + Vector2(0, 4)
 	faixa.position = Vector2(0, janela.position.y - 9)
 
-	_carregar_volumes()
-
 
 func abrir() -> void:
 	if visible:
@@ -115,9 +95,8 @@ func abrir() -> void:
 	visible = true
 	get_tree().paused = true
 	Som.tocar("interface/livro_abrir", 0.0, 1.0, 0.0)
-	for bus in _sliders:
-		_sliders[bus].set_value_no_signal(_valores[bus])
-		_mudou_volume(_valores[bus], bus, _sliders[bus].get_parent().get_child(2))
+	_volume.atualizar()
+	_dificuldade.text = "Dificuldade: %s" % Jogo.dados_dificuldade().nome
 	_continuar.grab_focus()
 
 
@@ -126,7 +105,7 @@ func fechar() -> void:
 		return
 	visible = false
 	get_tree().paused = false
-	_salvar_volumes()
+	Volume.salvar()
 	Som.tocar("interface/livro_fechar", 0.0, 1.0, 0.0)
 	fechou.emit()
 
@@ -143,36 +122,5 @@ func _ir_menu() -> void:
 
 
 func _sair() -> void:
-	_salvar_volumes()
+	Volume.salvar()
 	Jogo.sair_do_jogo()
-
-
-# --- volume -----------------------------------------------------------------------
-
-func _mudou_volume(valor: float, bus: String, pct: Label) -> void:
-	_valores[bus] = valor
-	pct.text = "%d%%" % roundi(valor * 100.0)
-	_aplicar(bus, valor)
-
-
-func _aplicar(bus: String, valor: float) -> void:
-	var i := AudioServer.get_bus_index(bus)
-	if i == -1:
-		return
-	AudioServer.set_bus_mute(i, valor <= 0.001)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(valor, 0.001)))
-
-
-func _carregar_volumes() -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(CONFIG)  # sem arquivo: tudo em 100%
-	for v in VOLUMES:
-		_valores[v[0]] = clampf(float(cfg.get_value("volume", v[0], 1.0)), 0.0, 1.0)
-		_aplicar(v[0], _valores[v[0]])
-
-
-func _salvar_volumes() -> void:
-	var cfg := ConfigFile.new()
-	for bus in _valores:
-		cfg.set_value("volume", bus, _valores[bus])
-	cfg.save(CONFIG)
