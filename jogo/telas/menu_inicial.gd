@@ -1,8 +1,10 @@
 extends TelaPixel
 ## Menu inicial (primeira tela do jogo, a cena principal do projeto):
 ## Novo jogo, Continuar (só aparece quando existe save de um jogo ainda não
-## zerado), Créditos e Sair.
+## zerado), Volume, Créditos e Sair.
 ## Novo jogo com save existente pede confirmação antes de apagar.
+## Volume abre a janela de volume (Geral, Música e Sons, com mudo:
+## controle_volume.gd); fecha com "Voltar" ou Esc e salva.
 ## Teclado: setas/WASD escolhem, Enter/Espaço confirmam, Esc fecha a pergunta.
 
 const FimFilho := preload("res://jogo/fim_filho.gd")
@@ -10,8 +12,12 @@ const FimFilho := preload("res://jogo/fim_filho.gd")
 var _botoes: VBoxContainer
 var _continuar: Button
 var _novo: Button
+var _botao_volume: Button
 var _confirmar: PanelContainer
 var _nao: Button
+var _janela_volume: PanelContainer
+var _controle_volume: ControleVolume
+var _voltar_volume: Button
 
 
 func _ready() -> void:
@@ -38,8 +44,8 @@ func _ready() -> void:
 	raiz.add_child(sub)
 
 	_botoes = VBoxContainer.new()
-	_botoes.add_theme_constant_override("separation", 4)
-	_botoes.position = Vector2(TELA.x / 2.0 - 56, 112)
+	_botoes.add_theme_constant_override("separation", 3)
+	_botoes.position = Vector2(TELA.x / 2.0 - 56, 106)
 	raiz.add_child(_botoes)
 	_novo = _botao("Novo jogo", _novo_jogo)
 	_botoes.add_child(_novo)
@@ -47,6 +53,8 @@ func _ready() -> void:
 	# depois de zerar, o save só leva ao Santuário vazio: só sobra o Novo jogo
 	_continuar.visible = Jogo.tem_save() and not Jogo.jogo_zerado()
 	_botoes.add_child(_continuar)
+	_botao_volume = _botao("Volume", _abrir_volume)
+	_botoes.add_child(_botao_volume)
 	_botoes.add_child(_botao("Créditos", func(): Jogo.mostrar_creditos(false)))
 	_botoes.add_child(_botao("Sair", func(): get_tree().quit()))
 
@@ -57,6 +65,7 @@ func _ready() -> void:
 	raiz.add_child(dica)
 
 	_montar_confirmacao()
+	_montar_volume()
 	Musica.tocar_andar("andar1")
 	(_continuar if _continuar.visible else _novo).grab_focus()
 
@@ -78,6 +87,43 @@ func _montar_confirmacao() -> void:
 	linha.add_child(_nao)
 	col.add_child(linha)
 	raiz.add_child(_confirmar)
+
+
+func _montar_volume() -> void:
+	_janela_volume = _painel(10)
+	_janela_volume.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_janela_volume.add_child(col)
+	var titulo := _rotulo("Volume", COR_TINTA)
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(titulo)
+	_controle_volume = ControleVolume.new()
+	col.add_child(_controle_volume)
+	var linha := HBoxContainer.new()
+	linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	_voltar_volume = _botao("Voltar", _fechar_volume, 64)
+	linha.add_child(_voltar_volume)
+	col.add_child(linha)
+	raiz.add_child(_janela_volume)
+
+
+func _abrir_volume() -> void:
+	for b in _botoes.get_children():
+		b.disabled = true
+	_controle_volume.atualizar()
+	_janela_volume.visible = true
+	_janela_volume.reset_size()
+	_janela_volume.position = ((TELA - _janela_volume.size) / 2.0).floor() + Vector2(0, 24)
+	_controle_volume.primeira_barra().grab_focus()
+
+
+func _fechar_volume() -> void:
+	_janela_volume.visible = false
+	Volume.salvar()
+	for b in _botoes.get_children():
+		b.disabled = false
+	_botao_volume.grab_focus()
 
 
 func _novo_jogo() -> void:
@@ -120,3 +166,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _confirmar.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_fechar_confirmacao()
+	elif _janela_volume.visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_fechar_volume()

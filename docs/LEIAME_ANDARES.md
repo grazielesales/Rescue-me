@@ -445,11 +445,17 @@ Todas usam o tema parchment do Pixel UI Fantasy, como o livro: são montadas num
 
 | Tela | Como abre | O que tem |
 |---|---|---|
-| Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Créditos e Sair. Novo jogo com save pede confirmação ("Voltar" é o padrão). Toca a música do 1º andar. |
-| Pausa (`pausa.gd`) | **Esc** durante o jogo (o `Jogo` cria) | o jogo para; mostra as teclas e o volume Geral, Música e Efeitos (barramentos `Master`, `Musica` e `Efeitos`). Botões: Continuar, Menu inicial (salva antes) e Sair do jogo (salva antes). Esc fecha. |
+| Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Volume, Créditos e Sair. Novo jogo com save pede confirmação ("Voltar" é o padrão). Volume abre a janela de volume (Voltar ou Esc fecham). Toca a música do 1º andar. |
+| Pausa (`pausa.gd`) | **Esc** durante o jogo (o `Jogo` cria) | o jogo para; mostra as teclas e o controle de volume. Botões: Continuar, Menu inicial (salva antes) e Sair do jogo (salva antes). Esc fecha. |
 | Créditos (`creditos.gd`) | botão do menu, e sozinho no fim do jogo | sobem pela tela: o grupo, sons, a arte de terceiros e "Obrigado por jogar". Esc, Enter ou clique pulam. |
 
-- **Volume:** fica em `user://config.cfg` (não no save; sobrevive a um Novo jogo) e é aplicado ao abrir o jogo.
+- **Controle de volume** (`jogo/telas/controle_volume.gd`, no menu inicial e na pausa): uma linha para cada canal, **Geral**, **Música** e **Sons** (barramentos `Master`, `Musica` e `Efeitos`). Cada linha tem a barra (0 a 100%, de 5 em 5) e a caixa **Mudo**.
+  - Mudo e nível são separados: tirar o mudo volta ao nível de antes (se estava em 0%, volta em 50%). Mexer na barra de um canal mudo tira o mudo.
+  - Geral mudo (ou em 0%) cala tudo, e as outras linhas ficam apagadas.
+  - Mexer em Geral ou Sons toca um som de teste (`interface/mover`); a música se ouve sozinha.
+  - Pelo teclado: setas cima/baixo trocam de controle, esquerda/direita mexem na barra, Enter marca o Mudo.
+- **Onde fica o volume:** a classe `Volume` (`jogo/volume.gd`) guarda nível e mudo em `user://config.cfg`, seções `volume` e `mudo` (não no save: sobrevive a um Novo jogo). O `Jogo` aplica ao abrir o jogo, e as telas salvam ao fechar. Um `config.cfg` antigo, só com a seção `volume`, continua valendo (sem mudo).
+- **Canal novo:** crie o barramento no `default_bus_layout.tres` e acrescente `[barramento, nome]` em `Volume.CANAIS`. A linha aparece sozinha nas duas telas.
 - **Fim do jogo:** ao fechar o texto do reencontro com o filho (flag `filho_resgatado`), `Jogo.terminar_jogo()` escurece a tela, rola os créditos e volta ao menu. Quando a fuga depois do chefe existir, é só chamar `terminar_jogo()` no fim dela, no lugar do `filho.gd`.
 - **Arte nos créditos:** a lista fica em `ARTE`, no começo do `creditos.gd` (`[obra, autor, licença]`). Pacote novo em `assets/` com licença que pede crédito entra ali.
 

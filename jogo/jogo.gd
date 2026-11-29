@@ -172,7 +172,8 @@ func _ready() -> void:
 	add_child(_inv)
 	_tela_fim = preload("res://jogo/fim_filho.gd").new()
 	add_child(_tela_fim)
-	_pausa = preload("res://jogo/telas/pausa.gd").new()  # aplica o volume salvo
+	Volume.carregar()  # volume e mudo salvos em user://config.cfg
+	_pausa = preload("res://jogo/telas/pausa.gd").new()
 	_pausa.name = "Pausa"
 	add_child(_pausa)
 	_creditos = preload("res://jogo/telas/creditos.gd").new()
