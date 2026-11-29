@@ -152,6 +152,8 @@ func _ready() -> void:
 	add_to_group("atingiveis")
 	_dados = Itens.dados_inimigo(tipo)
 	vida = vida_maxima if vida_maxima > 0 else _dados.vida
+	# dificuldade (Itens.DIFICULDADES): Médio e Difícil dão mais vida
+	vida = maxi(1, roundi(vida * Jogo.multiplicador_vida()))
 	vida_maxima = vida
 	if dano <= 0:
 		dano = _dados.dano

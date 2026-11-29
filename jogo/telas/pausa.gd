@@ -2,7 +2,8 @@ extends TelaPixel
 ## Pausa (Esc durante o jogo; criada pelo autoload Jogo). O jogo para e a tela
 ## mostra as teclas e o volume (Geral, Música e Sons, com mudo em cada um:
 ## jogo/telas/controle_volume.gd). O volume fica em user://config.cfg (classe
-## Volume) e é salvo ao fechar. Esc ou "Continuar" voltam ao jogo.
+## Volume) e é salvo ao fechar. Embaixo do volume aparece a dificuldade do
+## jogo (só para ver: ela é escolhida no Novo jogo). Esc ou "Continuar" voltam ao jogo.
 
 signal fechou
 
@@ -19,6 +20,7 @@ const CONTROLES := [
 ]
 
 var _volume: ControleVolume
+var _dificuldade: Label
 var _continuar: Button
 
 
@@ -63,6 +65,8 @@ func _ready() -> void:
 	dir.add_child(_rotulo("Volume", COR_TINTA))
 	_volume = ControleVolume.new()
 	dir.add_child(_volume)
+	_dificuldade = _rotulo("", COR_TINTA_FRACA)
+	dir.add_child(_dificuldade)
 	colunas.add_child(dir)
 
 	var botoes := HBoxContainer.new()
@@ -92,6 +96,7 @@ func abrir() -> void:
 	get_tree().paused = true
 	Som.tocar("interface/livro_abrir", 0.0, 1.0, 0.0)
 	_volume.atualizar()
+	_dificuldade.text = "Dificuldade: %s" % Jogo.dados_dificuldade().nome
 	_continuar.grab_focus()
 
 

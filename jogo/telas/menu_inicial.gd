@@ -2,7 +2,9 @@ extends TelaPixel
 ## Menu inicial (primeira tela do jogo, a cena principal do projeto):
 ## Novo jogo, Continuar (só aparece quando existe save de um jogo ainda não
 ## zerado), Volume, Créditos e Sair.
-## Novo jogo com save existente pede confirmação antes de apagar.
+## Novo jogo abre a escolha da dificuldade (Fácil, Médio ou Difícil, de
+## Itens.DIFICULDADES; o foco começa no Médio) e, se já existe save, pede
+## confirmação antes de apagar.
 ## Volume abre a janela de volume (Geral, Música e Sons, com mudo:
 ## controle_volume.gd); fecha com "Voltar" ou Esc e salva.
 ## Teclado: setas/WASD escolhem, Enter/Espaço confirmam, Esc fecha a pergunta.
@@ -18,6 +20,14 @@ var _nao: Button
 var _janela_volume: PanelContainer
 var _controle_volume: ControleVolume
 var _voltar_volume: Button
+var _janela_dificuldade: PanelContainer
+var _botoes_dificuldade := {}  # id -> Button
+var _descricao_dificuldade: Label
+var _dificuldade_escolhida := ""
+
+## Dificuldade com o foco ao abrir a escolha.
+const DIFICULDADE_SUGERIDA := "medio"
+const LARGURA_DIFICULDADE := 200
 
 
 func _ready() -> void:
@@ -66,6 +76,7 @@ func _ready() -> void:
 
 	_montar_confirmacao()
 	_montar_volume()
+	_montar_dificuldade()
 	Musica.tocar_andar("andar1")
 	(_continuar if _continuar.visible else _novo).grab_focus()
 
@@ -126,12 +137,66 @@ func _fechar_volume() -> void:
 	_botao_volume.grab_focus()
 
 
+func _montar_dificuldade() -> void:
+	_janela_dificuldade = _painel(10)
+	_janela_dificuldade.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	_janela_dificuldade.add_child(col)
+	var titulo := _rotulo("Escolha a dificuldade", COR_TINTA)
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(titulo)
+	for id in Itens.ORDEM_DIFICULDADES:
+		var b := _botao(Itens.dados_dificuldade(id).nome, _escolheu_dificuldade.bind(id), 96)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.focus_entered.connect(_mostrar_dificuldade.bind(id))
+		b.mouse_entered.connect(_mostrar_dificuldade.bind(id))
+		col.add_child(b)
+		_botoes_dificuldade[id] = b
+	_descricao_dificuldade = _rotulo("", COR_TINTA_FRACA)
+	_descricao_dificuldade.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_descricao_dificuldade.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# altura fixa: a janela não muda de tamanho ao trocar o foco
+	_descricao_dificuldade.custom_minimum_size = Vector2(LARGURA_DIFICULDADE, 60)
+	col.add_child(_descricao_dificuldade)
+	var voltar := _botao("Voltar", _fechar_dificuldade, 64)
+	voltar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(voltar)
+	raiz.add_child(_janela_dificuldade)
+
+
+## Texto da dificuldade em foco: a frase da tabela e o que muda.
+func _mostrar_dificuldade(id: String) -> void:
+	var d := Itens.dados_dificuldade(id)
+	var monstros := "Monstros: quantidade e vida normais."
+	if d.extras > 0 or d.vida > 1.0:
+		monstros = "Monstros: +%d em cada grupo, vida +%d%%." % [d.extras, roundi((d.vida - 1.0) * 100.0)]
+	_descricao_dificuldade.text = "%s\n%s\nLuz do filho: apaga com %d de dano." % [d.descricao, monstros, d.danos_luz]
+
+
 func _novo_jogo() -> void:
+	for b in _botoes.get_children():
+		b.disabled = true
+	_janela_dificuldade.visible = true
+	_janela_dificuldade.reset_size()
+	_janela_dificuldade.position = ((TELA - _janela_dificuldade.size) / 2.0).floor()
+	_botoes_dificuldade[DIFICULDADE_SUGERIDA].grab_focus()
+	_mostrar_dificuldade(DIFICULDADE_SUGERIDA)
+
+
+func _fechar_dificuldade() -> void:
+	_janela_dificuldade.visible = false
+	for b in _botoes.get_children():
+		b.disabled = false
+	_novo.grab_focus()
+
+
+func _escolheu_dificuldade(id: String) -> void:
+	_dificuldade_escolhida = id
+	_janela_dificuldade.visible = false
 	if not Jogo.tem_save():
 		_comecar()
 		return
-	for b in _botoes.get_children():
-		b.disabled = true
 	_confirmar.visible = true
 	_confirmar.reset_size()
 	_confirmar.position = ((TELA - _confirmar.size) / 2.0).floor() + Vector2(0, 24)
@@ -153,7 +218,7 @@ func _apagar_e_comecar() -> void:
 func _comecar() -> void:
 	for b in _botoes.get_children():
 		b.disabled = true
-	Jogo.novo_jogo("")
+	Jogo.novo_jogo("", _dificuldade_escolhida)
 
 
 func _continuar_jogo() -> void:
@@ -169,3 +234,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _janela_volume.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_fechar_volume()
+	elif _janela_dificuldade.visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_fechar_dificuldade()

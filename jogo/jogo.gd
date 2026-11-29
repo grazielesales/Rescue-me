@@ -51,16 +51,19 @@ var _proximo_drop := 0
 ## Marcas livres do jogo (chaves pegas, alavancas puxadas...). Valores simples:
 ## bool, número ou texto. Vão no save. Use set_flag / get_flag.
 var flags := {}
+## Dificuldade do jogo atual (id de Itens.DIFICULDADES), escolhida no Novo jogo
+## e guardada no save. Não volta ao padrão em _estado_inicial: recomeçar depois
+## da luz do filho apagar mantém a mesma dificuldade.
+var dificuldade := Itens.DIFICULDADE_PADRAO
 
 # --- luz do filho -------------------------------------------------------------------
 ## A luz do filho (preso com o chefe) só se apaga quando o Pai se machuca:
-## cada ponto de vida perdido apaga PERDA_LUZ_POR_DANO da luz. Se chegar a zero
+## cada ponto de vida perdido apaga 1/danos_luz da luz (danos_luz depende da
+## dificuldade, em Itens.DIFICULDADES). Se chegar a zero
 ## antes de ele ser libertado, o filho não pôde ser salvo e o jogo recomeça do
 ## zero (tela de fim_filho.gd + música triste).
 ## Luz cheia (a escala ficou em "segundos" por causa do save antigo).
 const TEMPO_LUZ_FILHO := 600.0
-## Fração da luz que cada ponto de dano no Pai apaga (0.04 = 25 pontos de dano até apagar).
-const PERDA_LUZ_POR_DANO := 0.04
 ## Marca de quando a bolha estoura (o chefe caiu): a luz para de cair.
 const FLAG_FILHO_LIVRE := "filho_libertado"
 ## Avisos quando a luz passa dessas frações.
@@ -398,6 +401,7 @@ func salvar() -> bool:
 		"proximo_drop": _proximo_drop,
 		"flags": flags,
 		"luz_filho": luz_filho,
+		"dificuldade": dificuldade,
 	}
 	var tmp := caminho_save + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -466,6 +470,10 @@ func carregar() -> bool:
 		# o JSON lê todo número como float; inteiros voltam a ser int
 		flags[nome] = int(v) if v is float and v == floorf(v) else v
 	luz_filho = clampf(float(dados.get("luz_filho", TEMPO_LUZ_FILHO)), 0.0, TEMPO_LUZ_FILHO)
+	# saves de antes das dificuldades não têm o campo: eram o Fácil
+	dificuldade = str(dados.get("dificuldade", Itens.DIFICULDADE_PADRAO))
+	if not Itens.DIFICULDADES.has(dificuldade):
+		dificuldade = Itens.DIFICULDADE_PADRAO
 	inventario_mudou.emit()
 	armas_mudou.emit()
 	return true
@@ -478,11 +486,14 @@ func _migrar_save(dados: Dictionary, _versao: int) -> Dictionary:
 
 ## Apaga o save e recomeça do 1º andar (botão "Novo jogo" do menu inicial e
 ## Ctrl+Shift+N em desenvolvimento). `mensagem` vazia = não mostra nada ao
-## recomeçar.
-func novo_jogo(mensagem := "Novo jogo (save apagado).") -> void:
+## recomeçar. `nova_dificuldade` (id de Itens.DIFICULDADES) vazia = mantém a
+## atual (Ctrl+Shift+N e o recomeço depois da luz do filho apagar).
+func novo_jogo(mensagem := "Novo jogo (save apagado).", nova_dificuldade := "") -> void:
 	if _trocando:
 		return
 	_trocando = true
+	if Itens.DIFICULDADES.has(nova_dificuldade):
+		dificuldade = nova_dificuldade
 	if _livro.visible:
 		_livro.fechar()
 	if _inv.visible:
@@ -812,7 +823,22 @@ func fade(alvo: float, tempo: float) -> void:
 
 ## Chamado pelo pai.gd quando ele perde vida: apaga um pedaço da luz.
 func pai_levou_dano(qtd: int) -> void:
-	_gastar_luz_filho(TEMPO_LUZ_FILHO * PERDA_LUZ_POR_DANO * qtd)
+	_gastar_luz_filho(TEMPO_LUZ_FILHO * qtd / float(maxi(1, dados_dificuldade().danos_luz)))
+
+
+## Tabela da dificuldade atual (Itens.DIFICULDADES).
+func dados_dificuldade() -> Dictionary:
+	return Itens.dados_dificuldade(dificuldade)
+
+
+## Quanto a vida dos monstros é multiplicada na dificuldade atual.
+func multiplicador_vida() -> float:
+	return float(dados_dificuldade().vida)
+
+
+## Cópias a mais em cada grupo de monstros comuns (andar.gd).
+func monstros_extras() -> int:
+	return int(dados_dificuldade().extras)
 
 
 ## 1 = luz cheia, 0 = apagada.

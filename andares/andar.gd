@@ -11,6 +11,20 @@ extends Node2D
 ## <musica>_tensao.wav). Vazio = o nome do arquivo da cena (ex.: "andar1").
 @export var musica := ""
 
+const SCRIPT_INIMIGO := "res://inimigos/inimigo.gd"
+## Distância (px) entre a cópia de um monstro sozinho e o original.
+const AFASTAMENTO_EXTRA := 8.0
+
+var _extras_criados := false
+
+
+func _enter_tree() -> void:
+	# antes do _ready dos monstros: a cópia sai igual à da cena (o _ready do
+	# inimigo.gd muda posição, escala e sprite do monstro)
+	if not _extras_criados:
+		_extras_criados = true
+		_criar_monstros_extras()
+
 
 func _ready() -> void:
 	# A escuridão (CanvasModulate) fica desligada na cena para o editor mostrar
@@ -37,6 +51,57 @@ func _ready() -> void:
 			_chegar_pela_escada(pai, Jogo.checkpoint.escada)
 	elif pai:
 		Jogo.definir_checkpoint({"cena": cena, "pos": pai.global_position})
+
+
+## Dificuldade (Itens.DIFICULDADES, campo `extras`): cada grupo de monstros
+## comuns em Entities ganha cópias. Grupo = mesmo nome sem o número do fim
+## ("zumbi porao 1", "zumbi porao 2"... = "zumbi porao"). Chefes ("chefe" em
+## Itens.INIMIGOS) não ganham. A cópia nasce entre dois monstros do grupo (ou
+## ao lado do monstro, se ele está sozinho) e se chama "<grupo> extra N":
+## o nome não muda entre uma abertura e outra, então a morte dela vai no save
+## como a de qualquer monstro, e as arenas contam as cópias.
+func _criar_monstros_extras() -> void:
+	var extras := Jogo.monstros_extras()
+	var ent := get_node_or_null("Entities")
+	if extras <= 0 or ent == null:
+		return
+	var numero_final := RegEx.create_from_string("\\s*\\d+$")
+	var grupos := {}  # nome do grupo -> [monstros]
+	for n in ent.get_children():
+		var s: Script = n.get_script()
+		if s == null or s.resource_path != SCRIPT_INIMIGO:
+			continue
+		if Itens.dados_inimigo(n.tipo).get("chefe", false):
+			continue
+		var grupo := numero_final.sub(String(n.name), "").strip_edges()
+		if not grupos.has(grupo):
+			grupos[grupo] = []
+		grupos[grupo].append(n)
+	for grupo in grupos:
+		var membros: Array = grupos[grupo]
+		var usados: Array[Vector2] = []
+		for k in extras:
+			var original: Node2D = membros[k % membros.size()]
+			var pos := _posicao_extra(membros, k)
+			while pos in usados:  # dois membros: as cópias não nascem no mesmo ponto
+				pos += Vector2(0, AFASTAMENTO_EXTRA)
+			usados.append(pos)
+			var copia: Node2D = original.duplicate()
+			copia.name = "%s extra %d" % [grupo, k + 1]
+			copia.position = pos
+			ent.add_child(copia)
+			copia.owner = self  # o inimigo.gd monta a chave do save pelo owner
+
+
+## Onde nasce a cópia `k` de um grupo: no meio de dois monstros do grupo,
+## para ficar dentro da mesma sala; monstro sozinho: ao lado dele.
+func _posicao_extra(membros: Array, k: int) -> Vector2:
+	var a: Vector2 = membros[k % membros.size()].position
+	if membros.size() == 1:
+		var lado := 1.0 if k % 2 == 0 else -1.0
+		return a + Vector2(AFASTAMENTO_EXTRA * lado, AFASTAMENTO_EXTRA * 0.5 * floorf(k / 2.0))
+	var b: Vector2 = membros[(k + 1) % membros.size()].position
+	return ((a + b) / 2.0).round()
 
 
 ## Malha de navegação dos monstros: todo o chão do andar, menos as paredes

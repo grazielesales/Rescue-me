@@ -264,7 +264,7 @@ Os móveis são todos da pasta `assets/Demo` (a mesma dos computadores da Sala d
 
 ### Arma certa para cada monstro do 1º andar
 
-Nenhum monstro morre com 1 golpe, nem com a arma mais forte contra ele (por isso a aranha pequena tem vida 9 e o esqueleto, 12). Cada monstro tem uma fraqueza: a arma dele tem `bonus` contra aquele `tipo` (campo `bonus` em `Itens.ARMAS`; o Pai soma o bônus ao dano no golpe).
+Os números desta seção são os do **Fácil** (ver "Dificuldade": no Médio e no Difícil a vida sobe). Nenhum monstro morre com 1 golpe, nem com a arma mais forte contra ele (por isso a aranha pequena tem vida 9 e o esqueleto, 12). Cada monstro tem uma fraqueza: a arma dele tem `bonus` contra aquele `tipo` (campo `bonus` em `Itens.ARMAS`; o Pai soma o bônus ao dano no golpe).
 
 | Monstro | Arma mais forte | Dano contra ele | Como conseguir a arma |
 |---|---|---|---|
@@ -392,10 +392,34 @@ A bruxa é a **Wizard sheet** de GandalfHardcore (`bruxa/Wizard sheet.png`, quad
   - a dica "E: ler";
   - o painel de texto dos bilhetes.
 
+## Dificuldade (`Itens.DIFICULDADES`)
+
+No **Novo jogo** o menu pergunta a dificuldade: Fácil, Médio ou Difícil. O foco começa no Médio, e cada opção mostra o que muda. A escolha fica no save (`Jogo.dificuldade`) e aparece na pausa. Recomeçar depois de a luz do filho apagar, ou com Ctrl+Shift+N, mantém a mesma dificuldade. Um save de antes desta mudança abre como Fácil, que é o balanceamento antigo do jogo.
+
+| | Fácil | Médio | Difícil |
+|---|---|---|---|
+| Vida dos monstros (`vida`) | normal | +40% | +80% |
+| Monstros a mais por grupo (`extras`) | 0 | +1 | +2 |
+| Dano no Pai até a luz do filho apagar (`danos_luz`) | 25 | 16 | 10 |
+
+- **Vida:** vale para todos os monstros, chefes também (`inimigo.gd`, arredondada). Exemplos no Médio/Difícil: aranha pequena 13/16, esqueleto 17/22, Frankie 31/40, Feiticeiro 28/36.
+- **Monstros a mais** (`andares/andar.gd`, `_criar_monstros_extras`):
+  - grupo = monstros em `Entities` com o mesmo nome tirando o número do fim (`zumbi porao 1`, `2`, `3` são o grupo `zumbi porao`);
+  - a cópia nasce entre dois monstros do grupo, para ficar na mesma sala; se o monstro está sozinho, ela nasce a 8 px dele;
+  - o nome da cópia é `<grupo> extra N` e não muda entre uma abertura e outra, então a morte dela vai para o save como a de qualquer monstro. As arenas contam as cópias, e elas soltam os mesmos materiais;
+  - **chefes não ganham cópias** (campo `"chefe": true` em `Itens.INIMIGOS`: Bruxa, Frankie, Feiticeiro espectral, e também a Chama sombria e a Aranha-mãe, que estão fora de uso);
+  - as cópias são feitas no `_enter_tree` do andar, antes do `_ready` dos monstros, porque o `_ready` do `inimigo.gd` muda a posição e a escala deles.
+- **Quantos monstros ficam (Fácil / Médio / Difícil):**
+  - 1º andar: mini aranhas 3/4/5, esqueletos da tumba 3/4/5;
+  - 2º andar: criaturas do Laboratório 2/3/4, aranha grande do Depósito 1/2/3, zumbis 3/4/5, esqueletos da Arena 3/4/5, demônios do Santuário 2/3/4.
+- **Luz do filho:** cada ponto de dano no Pai apaga `1/danos_luz` da luz (`Jogo.pai_levou_dano`).
+- **Para ajustar:** mude os números em `Itens.DIFICULDADES`. O texto do menu é montado a partir deles, menos a frase de `descricao`.
+- **Cuidado ao posicionar monstros:** se o ponto entre dois monstros do mesmo grupo cair em cima de um móvel, a cópia nasce encostada nele. Para evitar, mova um dos dois ou troque o número do nome para separar os grupos.
+
 ## Save (`jogo/jogo.gd`)
 
 - Arquivo: `user://save.json` (no Windows, `%APPDATA%\Godot\app_userdata\RescueMe\save.json`). É JSON legível.
-- Guarda: inventário, armas, atalhos (slots e o atual), curativos, receitas, melhorias, monstros e caixas destruídos, salas visitadas e vencidas, tipos derrotados, materiais no chão, `flags` e o checkpoint.
+- Guarda: inventário, armas, atalhos (slots e o atual), curativos, receitas, melhorias, monstros e caixas destruídos, salas visitadas e vencidas, tipos derrotados, materiais no chão, `flags`, o checkpoint, a luz do filho e a `dificuldade`.
 - **Quando grava:**
   - sempre que o checkpoint muda (`Jogo.definir_checkpoint()`): primeira entrada num andar, chegada por escada e sala-arena vencida;
   - ao fechar a janela. O Pai volta ao último checkpoint, mas o que ele pegou depois disso fica.
@@ -445,7 +469,7 @@ Todas usam o tema parchment do Pixel UI Fantasy, como o livro: são montadas num
 
 | Tela | Como abre | O que tem |
 |---|---|---|
-| Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Volume, Créditos e Sair. Novo jogo com save pede confirmação ("Voltar" é o padrão). Volume abre a janela de volume (Voltar ou Esc fecham). Toca a música do 1º andar. |
+| Menu inicial (`menu_inicial.tscn`) | é a cena principal do projeto | Novo jogo, Continuar (só com save de um jogo ainda não zerado: depois do abraço no filho, o save só levaria ao Santuário vazio), Volume, Créditos e Sair. Novo jogo abre a escolha da dificuldade (ver "Dificuldade") e, com save, pede confirmação ("Voltar" é o padrão). Volume abre a janela de volume (Voltar ou Esc fecham). Toca a música do 1º andar. |
 | Pausa (`pausa.gd`) | **Esc** durante o jogo (o `Jogo` cria) | o jogo para; mostra as teclas e o controle de volume. Botões: Continuar, Menu inicial (salva antes) e Sair do jogo (salva antes). Esc fecha. |
 | Créditos (`creditos.gd`) | botão do menu, e sozinho no fim do jogo | sobem pela tela: o grupo, sons, a arte de terceiros e "Obrigado por jogar". Esc, Enter ou clique pulam. |
 
